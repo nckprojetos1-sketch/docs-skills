@@ -94,6 +94,31 @@ O que ela faz:
 Entrega esperada: um plano compacto, objetivo e executavel para uma mudanca
 local. Ela nao cria `xx-sddd/`; essa estrutura pertence aos subplanos de AP.
 
+### `$docs-plan-security-ap`
+
+Use quando o sistema construido com DOCS precisa de um AP de seguranca:
+verificacao geral seguida de testes e correcoes contra 20 criterios minimos
+(HTTPS, hash de senha, MFA, rate limit, validacao, SQL injection, sanitizacao,
+migrations, rollback, controle de acesso, expiracao de sessao, secrets, CORS,
+logs de seguranca, backup, criptografia, dependencias, menor privilegio,
+monitoramento de alertas e plano de recuperacao).
+
+O que ela faz:
+
+- contextualiza o agente no sistema real (stack, superficies, auth, dados,
+  infra e CI) antes de perguntar;
+- conduz a conversa de planejamento, sem executar testes nem correcoes;
+- cria um AP com no maximo 6 subplanos: `01-verificacao-geral__sp`, somente
+  de verificacao, que gera `report-vulnerabilidades.md`, e ate 5 subplanos de
+  testes e correcoes com os criterios agrupados por superficie;
+- copia o catalogo de criterios e o contrato do report para
+  `references/execution-references/` do AP;
+- registra ambientes autorizados e regras de seguranca para os executores.
+
+Entrega esperada: um AP de seguranca sem lacunas `PREENCHER:`, com cada
+criterio atribuido a exatamente um subplano e handoff iniciando pela
+verificacao.
+
 ### `$docs-pdf-context`
 
 Use quando voce tem um PDF de requisitos e quer preparar contexto enxuto antes
@@ -222,6 +247,7 @@ docs-skills/
 |   |-- docs-pdf-context/
 |   |-- docs-plan-ap/
 |   |-- docs-plan-sddr/
+|   |-- docs-plan-security-ap/
 |   |-- docs-reviewer/
 |   `-- docs-clean-plan-context/
 `-- help/

@@ -15,6 +15,7 @@ SKILLS = [
     "docs-executor",
     "docs-plan-ap",
     "docs-plan-sddr",
+    "docs-plan-security-ap",
     "docs-reviewer",
     "docs-clean-plan-context",
 ]
