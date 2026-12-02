@@ -1,10 +1,19 @@
+"""Create a DOCS v2 security AP: one verification subplan plus up to five test/fix subplans.
+
+The AP is created in `DOCS-Engenharia-de-Contexto/plans/01-draft/<slug>__ap/` following the DOCS v2
+layout (architecting-plan/01-03, AP references/, flat subplans with status/prd/spec). Every line
+marked `PREENCHER:` must be filled by the planner agent before the plan is ready.
+"""
+
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import re
 import shutil
 import sys
+import unicodedata
 from pathlib import Path
 
 DOCS_DIR_NAME = "DOCS-Engenharia-de-Contexto"
@@ -12,9 +21,9 @@ PENDING_MARKER = "PREENCHER:"
 MAX_SUBPLANS = 6
 VERIFICATION_SUBPLAN = "01-verificacao-geral__sp"
 SKILL_REFERENCES = Path(__file__).resolve().parents[1] / "references"
-AP_REFERENCE_DIR = Path("references") / "execution-references"
 CRITERIA_FILE = "security-criteria.md"
 REPORT_CONTRACT_FILE = "vulnerability-report.md"
+VULN_REPORT = "reports/report-vulnerabilidades.md"
 
 CRITERIA = {
     "SEC-01": "Protocolo HTTPS",
@@ -52,28 +61,35 @@ class ScriptError(RuntimeError):
     pass
 
 
+def today() -> str:
+    return dt.date.today().isoformat()
+
+
 def slugify(value: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", value.lower())
+    value = "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c)).lower()
+    if value.endswith("__ap"):
+        value = value[:-4]
+    slug = re.sub(r"[^a-z0-9]+", "-", value)
     slug = re.sub(r"-{2,}", "-", slug).strip("-")
     if not slug:
         raise ScriptError("Could not derive a slug.")
     return slug
 
 
-def resolve_repo_root(repo_path: str | None) -> Path:
+def resolve_docs_root(repo_path: str | None) -> Path:
     candidate = Path(repo_path or Path.cwd()).expanduser().resolve()
-    if candidate.name == DOCS_DIR_NAME:
-        return candidate.parent
-    if (candidate / DOCS_DIR_NAME).is_dir():
-        return candidate
-    if repo_path is not None:
-        raise ScriptError(f"DOCS root not found at {candidate / DOCS_DIR_NAME}. Run docs-init first.")
-    for parent in [candidate, *candidate.parents]:
-        if (parent / DOCS_DIR_NAME).is_dir():
-            return parent
-        if parent.name == DOCS_DIR_NAME:
-            return parent.parent
-    raise ScriptError(f"DOCS root not found from {candidate}. Run docs-init first.")
+    roots = [candidate] + ([] if repo_path else list(candidate.parents))
+    for root in roots:
+        if root.name == DOCS_DIR_NAME:
+            docs = root
+        elif (root / DOCS_DIR_NAME).is_dir():
+            docs = root / DOCS_DIR_NAME
+        else:
+            continue
+        if not (docs / "plans").is_dir():
+            raise ScriptError(f"{docs} is not a DOCS v2 root (no plans/). Migrate it with the docs skill first.")
+        return docs
+    raise ScriptError(f"DOCS root not found from {candidate}. Create it with the docs skill first.")
 
 
 def write_new(path: Path, content: str) -> None:
@@ -117,12 +133,8 @@ def criteria_lines(criteria: list[str]) -> str:
     return "\n".join(f"- `{item}` {CRITERIA[item]}" for item in criteria)
 
 
-def criteria_reference(ap_name: str) -> str:
-    return f"`{ap_name}/{(AP_REFERENCE_DIR / CRITERIA_FILE).as_posix()}`"
-
-
-def report_reference(ap_name: str) -> str:
-    return f"`{ap_name}/{(AP_REFERENCE_DIR / REPORT_CONTRACT_FILE).as_posix()}`"
+def ap_ref(file: str) -> str:
+    return f"`references/{file}` do AP"
 
 
 def system_context(summary: str) -> str:
@@ -131,31 +143,44 @@ def system_context(summary: str) -> str:
     return f"{PENDING_MARKER} stack, superficies expostas, dados sensiveis, ambientes e infra do sistema."
 
 
-def ap_status(objective: str) -> str:
+# ------------------------------------------------------------------ AP root
+
+
+def ap_status(slug: str) -> str:
     return (
-        "status: draft\n\n"
-        f"## Objetivo\n{objective}\n\n"
-        "## Checklist inicial\n"
-        "- [ ] objetivo do AP definido\n"
-        "- [ ] subplanos iniciais criados\n"
-        "- [ ] criterios SEC-01 a SEC-20 atribuidos a exatamente um subplano de teste e correcao\n"
-        "- [ ] ambientes autorizados para testes definidos\n"
-        "- [ ] gaveta `references/agent-audit/` pronta\n"
-        "- [ ] handoff para executor pronto\n"
+        "status: draft\n"
+        f"updated: {today()}\n"
+        "type: ap\n"
+        f"branch: ap/{slug}/integracao\n"
+        "next: preencher os PREENCHER: e mover para ready\n\n"
+        "## Bloqueios\n"
+        "- nenhum\n\n"
+        "## Notas\n"
+        "- preset e paralelismo escolhidos na execucao: \n"
     )
 
 
-def vision(ap_name: str, objective: str, summary: str) -> str:
+def vision(objective: str, summary: str) -> str:
     return (
-        "# Visao\n\n"
+        "# Visao - AP de seguranca\n\n"
         f"## Objetivo\n{objective}\n\n"
         "## Motivacao\n"
-        "Garantir que o sistema atenda um conjunto minimo e auditavel de criterios de seguranca, "
-        "primeiro diagnosticando o estado atual e depois testando e corrigindo cada grupo de criterios.\n\n"
+        f"{PENDING_MARKER} por que agora (incidente, auditoria, lancamento, LGPD, cliente).\n\n"
         f"## Contexto do sistema\n{system_context(summary)}\n\n"
+        "## Decisoes travadas\n"
+        f"- o subplano `{VERIFICATION_SUBPLAN}` e somente leitura: nao altera codigo, configuracao, dados ou infra;\n"
+        "- testes ativos, de carga ou destrutivos so em ambientes nao produtivos autorizados (03-execution-waves.md);\n"
+        "- producao: somente verificacao passiva, salvo autorizacao explicita registrada em 03-execution-waves.md;\n"
+        "- rollback, restore e recuperacao so em ambiente isolado;\n"
+        "- reports nunca contem valores de segredos nem dados pessoais, so local e valor mascarado;\n"
+        "- segredo exposto encontrado exige rotacao, nao apenas remocao do codigo.\n\n"
         "## Criterios cobertos\n"
         f"{criteria_lines(list(CRITERIA))}\n\n"
-        f"Detalhe de cada criterio: {criteria_reference(ap_name)}.\n"
+        f"Detalhe de cada criterio: {ap_ref(CRITERIA_FILE)}.\n\n"
+        "## Criterios de aceite do AP\n"
+        f"- [ ] `{VERIFICATION_SUBPLAN}/{VULN_REPORT}` emitido conforme {ap_ref(REPORT_CONTRACT_FILE)}\n"
+        "- [ ] cada criterio SEC-01 a SEC-20 conforme, com risco aceito formalmente, ou `nao-aplicavel` justificado\n"
+        "- [ ] matriz de cobertura reexecutada no fim (antes e depois em `final-report.md`)\n"
     )
 
 
@@ -164,182 +189,176 @@ def scope_and_modules(groups: list[tuple[str, list[str]]], subplan_names: list[s
     for (_, criteria), name in zip(groups, subplan_names[1:]):
         rows.append(f"| `{name}` | testes e correcoes | {', '.join(criteria)} |")
     return (
-        "# Escopo e modulos\n\n"
+        "# Escopo e modulos - AP de seguranca\n\n"
         "## Escopo\n"
-        "- verificacao geral de seguranca do sistema sem alteracoes\n"
-        "- testes que comprovem conformidade ou falha de cada criterio\n"
-        "- correcoes dos achados atribuidos a cada subplano\n\n"
-        "## Fora de escopo\n"
-        "- testes ativos ou destrutivos em producao\n"
-        "- mudancas de produto sem relacao com os criterios\n"
-        f"- {PENDING_MARKER} exclusoes especificas acordadas para este sistema\n\n"
+        "- Entra: verificacao geral de seguranca do sistema sem alteracoes; testes que comprovem conformidade "
+        "ou falha de cada criterio; correcoes dos achados atribuidos a cada subplano.\n"
+        "- Fica fora: testes ativos ou destrutivos em producao; mudancas de produto sem relacao com os criterios; "
+        f"{PENDING_MARKER} exclusoes especificas acordadas para este sistema.\n\n"
         "## Modulos e areas impactadas\n"
-        f"- {PENDING_MARKER} modulos, servicos, infra e pipelines do sistema\n\n"
+        "| Modulo | Caminhos | O que muda |\n"
+        "| --- | --- | --- |\n"
+        f"| {PENDING_MARKER} | | |\n\n"
         "## Mapa de subplanos\n"
         "| Subplano | Tipo | Criterios |\n"
-        "|---|---|---|\n"
+        "| --- | --- | --- |\n"
         + "\n".join(rows)
-        + "\n\nCada criterio pertence a exatamente um subplano de testes e correcoes.\n"
+        + "\n\nCada criterio pertence a exatamente um subplano de testes e correcoes. Criterio `nao-aplicavel` "
+        "continua no seu grupo e e fechado com justificativa.\n\n"
+        "## Contratos entre subplanos\n"
+        f"- `{VERIFICATION_SUBPLAN}` entrega `{VULN_REPORT}` ({ap_ref(REPORT_CONTRACT_FILE)}); "
+        "cada subplano de testes e correcoes consome os achados dos seus criterios.\n"
+        f"- {PENDING_MARKER} arquivos compartilhados entre grupos (middlewares, config de servidor, CI) e quem e o dono.\n"
     )
 
 
-def dependencies_doc(subplan_names: list[str]) -> str:
-    followers = "\n".join(f"- `{name}` depende de `{VERIFICATION_SUBPLAN}` em `completed`" for name in subplan_names[1:])
+def execution_waves(slug: str, subplan_names: list[str]) -> str:
+    fixes = ", ".join(f"`{name}`" for name in subplan_names[1:])
+    ownership = "\n".join(f"| `{name}` | {PENDING_MARKER} |" for name in subplan_names[1:])
+    deps = "\n".join(f"- `{name}` depende de `{VERIFICATION_SUBPLAN}` em `completed`" for name in subplan_names[1:])
     return (
-        "# Dependencias\n\n"
-        "## Dependencias entre subplanos\n"
-        f"{followers}\n\n"
-        "Os subplanos de testes e correcoes nao dependem entre si por padrao e podem rodar em paralelo "
-        "depois do subplano 01.\n\n"
-        "## Dependencias externas\n"
-        f"- {PENDING_MARKER} acessos, ambientes, ferramentas e responsaveis necessarios\n"
-    )
-
-
-def execution_and_merge(ap_name: str) -> str:
-    return (
-        "# Execucao e merge\n\n"
-        "## Sequencia\n"
-        f"1. executar `{VERIFICATION_SUBPLAN}` e emitir `reports/report-vulnerabilidades.md` "
-        f"conforme {report_reference(ap_name)};\n"
-        "2. priorizar os subplanos seguintes pela maior severidade atribuida a cada um;\n"
-        "3. em cada subplano: teste que evidencia o problema, correcao, teste passando, regressao;\n"
-        "4. consolidar em `final-reports/` e reexecutar a matriz de cobertura para comparar antes e depois.\n\n"
-        "## Regras de ambiente\n"
-        f"- ambientes autorizados para testes: {PENDING_MARKER} listar\n"
-        "- producao: somente leitura e verificacao passiva, salvo autorizacao explicita registrada aqui\n"
+        "# Ondas de execucao - AP de seguranca\n\n"
+        "## Grafo de dependencias\n"
+        f"{deps}\n\n"
+        "Os subplanos de testes e correcoes nao dependem entre si por padrao.\n\n"
+        "## Ondas\n"
+        "| Onda | Subplanos (rodam em paralelo) | Pre-requisito |\n"
+        "| --- | --- | --- |\n"
+        f"| 1 | `{VERIFICATION_SUBPLAN}` | nenhum |\n"
+        f"| 2 | {fixes} | `{VULN_REPORT}` emitido; priorizar pela maior severidade atribuida |\n\n"
+        "## Posse de arquivos\n"
+        "| Subplano | Arquivos/pastas que so ele altera |\n"
+        "| --- | --- |\n"
+        f"| `{VERIFICATION_SUBPLAN}` | somente `reports/` do proprio subplano |\n"
+        f"{ownership}\n\n"
+        "## Integracao e merge\n"
+        f"- cada subplano commita em `ap/{slug}/<NN-slug>`; o orquestrador integra em `ap/{slug}/integracao`;\n"
+        "- depois da onda 2: regressao completa do sistema, uma validacao pesada por vez;\n"
+        "- segredo exposto encontrado em qualquer etapa exige rotacao antes do merge;\n"
+        "- no fechamento: reexecutar a matriz de cobertura e registrar antes e depois em `final-report.md`.\n\n"
+        "## Ambientes\n"
+        f"- autorizados para testes ativos: {PENDING_MARKER} listar\n"
+        "- producao: somente verificacao passiva, salvo autorizacao explicita registrada aqui\n"
         "- rollback, restore e recuperacao: somente em ambiente isolado\n\n"
-        "## Merge\n"
-        "- cada subplano entrega suas correcoes com `report-success.md`\n"
-        "- conflitos entre subplanos geram `report-merge.md` no subplano que integrou por ultimo\n"
-        "- segredo exposto encontrado em qualquer etapa exige rotacao antes do merge\n"
+        "## Preset sugerido\n"
+        "Pesado na verificacao (onda 1); Balanceado nas correcoes (onda 2). Maximo de agentes simultaneos: 3.\n"
     )
 
 
-def subplan_status(kind: str) -> str:
+# ------------------------------------------------------------------ subplans
+
+
+def subplan_status(slug: str, name: str) -> str:
     return (
-        "status: draft\n\n"
-        f"## Objetivo\nRegistrar o estado oficial do subplano de {kind}.\n\n"
-        "## Regra\n"
-        "- este arquivo e a autoridade de estado do `__sp`\n"
-        "- os `xx-sddd` detalham a etapa local\n"
-        "- `reports/` documenta o que foi executado e os handoffs\n"
+        "status: draft\n"
+        f"updated: {today()}\n"
+        "type: subplan\n"
+        f"branch: ap/{slug}/{name[:-4]}\n"
+        "next: preencher prd.md e spec.md\n\n"
+        "## Bloqueios\n"
+        "- nenhum\n"
     )
 
 
-def verification_prd(ap_name: str, summary: str) -> str:
+def verification_prd(summary: str) -> str:
     return (
-        "# PRD - 01-sddd\n\n"
-        "## Contexto\n"
-        f"{system_context(summary)}\n\n"
-        "Este subplano e somente de verificacao. Ele nao corrige nada.\n\n"
-        "## Objetivo\n"
-        "Verificar o sistema contra os 20 criterios de seguranca e emitir um relatorio de possiveis "
-        "vulnerabilidades que oriente os subplanos de testes e correcoes.\n\n"
+        "# PRD - 01 Verificacao geral (AP seguranca)\n\n"
+        "## Entrega\n"
+        f"`{VULN_REPORT}`: o sistema verificado contra os 20 criterios, com evidencia, severidade e subplano "
+        "destino de cada achado. Este subplano e somente de verificacao; ele nao corrige nada.\n\n"
+        f"Contexto do sistema: {system_context(summary)}\n\n"
         "## Escopo\n"
-        "- entra: leitura de codigo, configuracao, infra, CI e dependencias\n"
-        "- entra: comandos de auditoria nao destrutivos e inspecao passiva de ambientes autorizados\n"
-        "- fica fora: qualquer alteracao de codigo, configuracao, dados ou infra\n"
-        "- fica fora: testes ativos, de carga ou destrutivos\n\n"
+        "- Entra: leitura de codigo, configuracao, infra, CI e dependencias; comandos de auditoria nao destrutivos "
+        "e inspecao passiva de ambientes autorizados.\n"
+        "- Fica fora: qualquer alteracao de codigo, configuracao, dados ou infra; testes ativos, de carga ou destrutivos.\n\n"
         "## Criterios verificados\n"
         f"{criteria_lines(list(CRITERIA))}\n\n"
         "## Criterios de aceite\n"
-        f"- `reports/report-vulnerabilidades.md` existe e segue {report_reference(ap_name)}\n"
-        "- todos os criterios SEC-01 a SEC-20 aparecem uma vez na matriz com status\n"
-        "- todo achado tem evidencia, severidade e subplano destino\n"
-        "- nenhum valor de segredo ou dado pessoal aparece no report\n"
-        "- nenhum arquivo fora de `DOCS-Engenharia-de-Contexto/` foi alterado\n"
+        f"- [ ] `{VULN_REPORT}` existe e segue {ap_ref(REPORT_CONTRACT_FILE)}\n"
+        "- [ ] todos os criterios SEC-01 a SEC-20 aparecem uma vez na matriz com status\n"
+        "- [ ] todo achado tem evidencia, severidade e subplano destino\n"
+        "- [ ] nenhum valor de segredo ou dado pessoal aparece no report\n"
+        "- [ ] nenhum arquivo fora de `DOCS-Engenharia-de-Contexto/` foi alterado\n"
     )
 
 
-def verification_spec(ap_name: str) -> str:
+def verification_spec() -> str:
     return (
-        "# SPEC - 01-sddd\n\n"
-        "## Arquivos alvo\n"
-        f"- {PENDING_MARKER} diretorios de codigo, configs, IaC, Dockerfiles, workflows de CI e manifests\n\n"
-        "## Contratos e interfaces impactados\n"
-        "- nenhum; o subplano e somente leitura\n"
-        f"- contrato de saida: {report_reference(ap_name)}\n\n"
-        "## Fluxo tecnico\n"
+        "# SPEC - 01 Verificacao geral (AP seguranca)\n\n"
+        "## Onda e dependencias\n"
+        "- Onda: 1\n"
+        f"- Depende de: {PENDING_MARKER} acesso de leitura aos repositorios, configs e ambientes inspecionados\n\n"
+        "## Arquivos que este subplano possui\n"
+        "- somente `reports/` deste subplano; nenhum arquivo de produto\n\n"
+        "## Contratos que entrega ou consome\n"
+        f"- entrega `{VULN_REPORT}` ({ap_ref(REPORT_CONTRACT_FILE)})\n\n"
+        "## Etapas\n"
         "1. inventariar superficies: rotas, autenticacao, banco, storage, infra, CI e dependencias;\n"
-        f"2. percorrer cada criterio usando os blocos `verificar` e `onde olhar` de {criteria_reference(ap_name)};\n"
+        f"2. percorrer cada criterio usando os blocos `verificar` e `onde olhar` de {ap_ref(CRITERIA_FILE)};\n"
         "3. registrar evidencia por criterio e classificar status e severidade;\n"
         "4. atribuir cada achado ao subplano destino do criterio;\n"
-        "5. escrever `reports/report-vulnerabilidades.md` e `reports/report-success.md`.\n\n"
+        f"5. escrever `{VULN_REPORT}` e `reports/report.md` (com `## Base do planejamento`).\n\n"
         "## Comandos permitidos\n"
         f"- {PENDING_MARKER} auditoria de dependencias, secret scanning e analise estatica da stack\n\n"
-        "## Validacoes\n"
+        "## Validacao leve (o agente roda)\n"
         "- matriz com 20 linhas e nenhum criterio sem status\n"
-        "- `git status` sem alteracoes fora de `DOCS-Engenharia-de-Contexto/`\n"
+        "- `git status` sem alteracoes fora de `DOCS-Engenharia-de-Contexto/`\n\n"
+        "## Validacao pesada (o orquestrador roda na integracao)\n"
+        "- nenhuma\n\n"
+        "## References a atualizar no fechamento\n"
+        "- nenhuma (achados ficam no report; verdades do sistema so mudam nas correcoes)\n"
     )
 
 
-def verification_dependencies() -> str:
-    return (
-        "# dependencies - 01-sddd\n\n"
-        "## Dependencias explicitas\n"
-        f"- {PENDING_MARKER} acesso de leitura aos repositorios, configs e ambientes inspecionados\n\n"
-        "## Bloqueios conhecidos\n"
-        "- nenhum, se nao houver\n"
-    )
-
-
-def fix_prd(ap_name: str, title: str, criteria: list[str]) -> str:
+def fix_prd(title: str, criteria: list[str]) -> str:
     acceptance = "\n".join(
-        f"- `{item}`: teste automatizado ou verificacao reproduzivel comprova conformidade, ou `nao-aplicavel` justificado"
+        f"- [ ] `{item}`: teste automatizado ou verificacao reproduzivel comprova conformidade, ou `nao-aplicavel` justificado"
         for item in criteria
     )
     return (
-        "# PRD - 01-sddd\n\n"
-        "## Contexto\n"
-        f"Subplano de testes e correcoes do grupo `{title}`. A entrada oficial sao os achados destes criterios "
-        f"em `{VERIFICATION_SUBPLAN}/reports/report-vulnerabilidades.md`.\n\n"
+        f"# PRD - {title} (AP seguranca)\n\n"
+        "## Entrega\n"
+        "Cada criterio do grupo comprovado por teste, as falhas corrigidas e a regressao impedida. A entrada "
+        f"oficial sao os achados destes criterios em `{VERIFICATION_SUBPLAN}/{VULN_REPORT}`.\n\n"
         f"{PENDING_MARKER} como estes criterios se manifestam neste sistema.\n\n"
-        "## Objetivo\n"
-        "Comprovar por testes o estado de cada criterio do grupo, corrigir as falhas encontradas e impedir regressao.\n\n"
         "## Criterios do grupo\n"
         f"{criteria_lines(criteria)}\n\n"
         "## Escopo\n"
-        "- entra: achados do report 01 atribuidos a este subplano\n"
-        "- entra: testes automatizados ou verificacoes reproduziveis para cada criterio do grupo\n"
-        "- entra: correcoes de codigo, configuracao e infra necessarias\n"
-        "- fica fora: criterios de outros subplanos e refatoracoes sem relacao com seguranca\n\n"
+        "- Entra: achados do report 01 atribuidos a este subplano; testes automatizados ou verificacoes "
+        "reproduziveis para cada criterio do grupo; correcoes de codigo, configuracao e infra necessarias.\n"
+        "- Fica fora: criterios de outros subplanos e refatoracoes sem relacao com seguranca.\n\n"
         "## Criterios de aceite\n"
         f"{acceptance}\n"
-        "- achados `critica` e `alta` corrigidos ou com risco aceito formalmente em `reports/`\n"
-        "- suite de regressao do sistema passando\n"
+        "- [ ] achados `critica` e `alta` corrigidos ou com risco aceito formalmente em `reports/report.md`\n"
+        "- [ ] suite de regressao do sistema passando\n"
     )
 
 
-def fix_spec(ap_name: str, criteria: list[str]) -> str:
+def fix_spec(criteria: list[str]) -> str:
     return (
-        "# SPEC - 01-sddd\n\n"
-        "## Arquivos alvo\n"
-        f"- {PENDING_MARKER} arquivos e areas apontados pelos achados do report 01\n\n"
-        "## Contratos e interfaces impactados\n"
+        "# SPEC - testes e correcoes (AP seguranca)\n\n"
+        "## Onda e dependencias\n"
+        "- Onda: 2\n"
+        f"- Depende de: `{VERIFICATION_SUBPLAN}` em `completed` e `{VULN_REPORT}` disponivel\n\n"
+        "## Arquivos que este subplano possui\n"
+        f"- {PENDING_MARKER} arquivos e areas apontados pelos achados do report 01 (sem sobrepor outros grupos)\n\n"
+        "## Contratos que entrega ou consome\n"
         f"- {PENDING_MARKER} rotas, middlewares, configs ou contratos alterados pelas correcoes\n\n"
-        "## Fluxo tecnico\n"
+        "## Etapas\n"
         f"1. ler os achados de {', '.join(criteria)} no report do subplano 01;\n"
-        f"2. para cada criterio, escrever o teste descrito no bloco `testar` de {criteria_reference(ap_name)};\n"
+        f"2. para cada criterio, escrever o teste descrito no bloco `testar` de {ap_ref(CRITERIA_FILE)};\n"
         "3. confirmar que o teste evidencia o problema quando ha achado;\n"
         "4. aplicar a correcao seguindo o bloco `corrigir`;\n"
-        "5. rodar o teste do criterio e a regressao completa;\n"
-        "6. registrar antes e depois em `reports/report-success.md`.\n\n"
+        "5. rodar o teste do criterio;\n"
+        "6. registrar antes e depois de cada criterio em `reports/report.md`.\n\n"
         "## Ambiente de teste\n"
         f"- {PENDING_MARKER} ambiente autorizado e dados de teste\n\n"
-        "## Validacoes\n"
-        f"- {PENDING_MARKER} comandos de teste do sistema\n"
-    )
-
-
-def fix_dependencies() -> str:
-    return (
-        "# dependencies - 01-sddd\n\n"
-        "## Dependencias explicitas\n"
-        f"- `{VERIFICATION_SUBPLAN}` em `completed`\n"
-        f"- `{VERIFICATION_SUBPLAN}/reports/report-vulnerabilidades.md` disponivel\n\n"
-        "## Bloqueios conhecidos\n"
-        "- nenhum, se nao houver\n"
+        "## Validacao leve (o agente roda)\n"
+        f"- {PENDING_MARKER} testes dos criterios do grupo\n\n"
+        "## Validacao pesada (o orquestrador roda na integracao)\n"
+        f"- {PENDING_MARKER} suite de regressao completa do sistema\n\n"
+        "## References a atualizar no fechamento\n"
+        f"- {PENDING_MARKER} references/ que descrevem auth, config de servidor, integracoes ou deploy alterados\n"
     )
 
 
@@ -352,7 +371,7 @@ def count_pending(root: Path) -> list[str]:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Create a DOCS security AP with a verification subplan and test/fix subplans.")
+    parser = argparse.ArgumentParser(description="Create a DOCS v2 security AP with a verification subplan and test/fix subplans.")
     parser.add_argument("--repo-path", help="Repo root or DOCS root. Defaults to cwd.")
     parser.add_argument("--name", default="seguranca", help="AP name. Defaults to 'seguranca'.")
     parser.add_argument("--objective", default="", help="Short AP objective.")
@@ -370,47 +389,42 @@ def main() -> int:
     args = parse_args()
     try:
         groups = parse_groups(args.group)
-        repo_root = resolve_repo_root(args.repo_path)
-        ap_name = f"{slugify(args.name)}__ap"
-        ap_root = repo_root / DOCS_DIR_NAME / "plans-to-be-executed" / ap_name
-        if ap_root.exists():
-            raise ScriptError(f"AP already exists: {ap_root}")
+        docs_root = resolve_docs_root(args.repo_path)
+        slug = slugify(args.name)
+        existing = [p for p in (docs_root / "plans").glob("*/*") if p.is_dir() and slugify(p.name.split("__")[0]) == slug]
+        if existing:
+            raise ScriptError(f"A plan named {slug} already exists: {existing[0]}")
+        ap_root = docs_root / "plans" / "01-draft" / f"{slug}__ap"
 
         objective = args.objective or "Verificar, testar e corrigir o sistema contra os criterios minimos de seguranca do DOCS."
         subplan_names = [VERIFICATION_SUBPLAN] + [f"{index:02d}-{name}__sp" for index, (name, _) in enumerate(groups, start=2)]
 
-        write_new(ap_root / "status.md", ap_status(objective))
-        write_new(ap_root / "architecting-plan" / "architecting-plan-01-vision.md", vision(ap_name, objective, args.system_summary))
-        write_new(ap_root / "architecting-plan" / "architecting-plan-02-scope-and-modules.md", scope_and_modules(groups, subplan_names))
-        write_new(ap_root / "architecting-plan" / "architecting-plan-03-dependencies.md", dependencies_doc(subplan_names))
-        write_new(ap_root / "architecting-plan" / "architecting-plan-04-execution-and-merge.md", execution_and_merge(ap_name))
-        write_new(ap_root / "final-reports" / "README.md", "# final-reports\n\nConsolidacao final do AP de seguranca, incluindo a matriz de cobertura antes e depois.\n")
-        write_new(ap_root / "references" / "agent-audit" / "README.md", "# agent-audit\n\nMemoria operacional curta das runs deste AP.\n")
-
+        write_new(ap_root / "status.md", ap_status(slug))
+        write_new(ap_root / "architecting-plan" / "01-vision.md", vision(objective, args.system_summary))
+        write_new(ap_root / "architecting-plan" / "02-scope-and-modules.md", scope_and_modules(groups, subplan_names))
+        write_new(ap_root / "architecting-plan" / "03-execution-waves.md", execution_waves(slug, subplan_names))
         for filename in (CRITERIA_FILE, REPORT_CONTRACT_FILE):
-            destination = ap_root / AP_REFERENCE_DIR / filename
+            destination = ap_root / "references" / filename
             if destination.exists():
                 raise ScriptError(f"Refusing to overwrite existing path: {destination}")
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(SKILL_REFERENCES / filename, destination)
 
         sp_root = ap_root / VERIFICATION_SUBPLAN
-        write_new(sp_root / "status.md", subplan_status("verificacao"))
-        write_new(sp_root / "reports" / "README.md", "# reports\n\nReport de vulnerabilidades, provas de execucao e handoffs deste subplano.\n")
-        write_new(sp_root / "01-sddd" / "prd.md", verification_prd(ap_name, args.system_summary))
-        write_new(sp_root / "01-sddd" / "spec.md", verification_spec(ap_name))
-        write_new(sp_root / "01-sddd" / "dependencies.md", verification_dependencies())
+        write_new(sp_root / "status.md", subplan_status(slug, VERIFICATION_SUBPLAN))
+        write_new(sp_root / "prd.md", verification_prd(args.system_summary))
+        write_new(sp_root / "spec.md", verification_spec())
 
         for (title, criteria), name in zip(groups, subplan_names[1:]):
             sp_root = ap_root / name
-            write_new(sp_root / "status.md", subplan_status("testes e correcoes"))
-            write_new(sp_root / "reports" / "README.md", "# reports\n\nProvas de execucao e handoffs deste subplano.\n")
-            write_new(sp_root / "01-sddd" / "prd.md", fix_prd(ap_name, title, criteria))
-            write_new(sp_root / "01-sddd" / "spec.md", fix_spec(ap_name, criteria))
-            write_new(sp_root / "01-sddd" / "dependencies.md", fix_dependencies())
+            write_new(sp_root / "status.md", subplan_status(slug, name))
+            write_new(sp_root / "prd.md", fix_prd(title, criteria))
+            write_new(sp_root / "spec.md", fix_spec(criteria))
 
         payload = {
             "ap_root": str(ap_root),
+            "slug": slug,
+            "branch": f"ap/{slug}/integracao",
             "subplans": dict(zip(subplan_names, [list(CRITERIA)] + [criteria for _, criteria in groups])),
             "pending_marker": PENDING_MARKER,
             "files_with_pending_marker": count_pending(ap_root),

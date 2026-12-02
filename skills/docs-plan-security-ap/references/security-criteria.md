@@ -264,7 +264,7 @@ Racional dos grupos:
 - verificar: existe plano de recuperacao de desastres com RPO e RTO, papeis,
   contatos e passos; plano cobre perda de banco, vazamento de segredo e
   indisponibilidade do provedor.
-- onde olhar: documentacao operacional, runbooks, `references/global/` do DOCS.
+- onde olhar: documentacao operacional, runbooks, `references/build-documentation/` e `references/execution-references/` do DOCS.
 - testar: exercicio de mesa ou simulacao em ambiente isolado mede tempo real de
   recuperacao contra RTO/RPO.
 - corrigir: escrever runbook, definir RPO/RTO, agendar exercicios.

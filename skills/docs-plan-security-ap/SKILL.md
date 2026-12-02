@@ -1,22 +1,27 @@
 ---
 name: docs-plan-security-ap
-description: Open and document a security Architecting Plan (AP) for a system built with the DOCS method. Use when the user invokes `$docs-plan-security-ap`, asks to abrir/criar/planejar um AP de seguranca, wants a security audit plan, vulnerability verification, or tests and fixes for HTTPS, password hashing, MFA, rate limit, input validation, SQL injection, sanitization, migrations, rollback, access control, session expiration, secrets, CORS, security logs, backup, encryption, dependencies, least privilege, alert monitoring, or disaster recovery.
+description: Open and document a security Architecting Plan (AP) under the DOCS method - one read-only verification subplan against 20 security criteria plus up to five test-and-fix subplans, ready for parallel execution. Use when the user asks to abrir/criar/planejar um AP de seguranca, wants a security audit plan, vulnerability verification, or tests and fixes for HTTPS, password hashing, MFA, rate limit, input validation, SQL injection, sanitization, migrations, rollback, access control, session expiration, secrets, CORS, security logs, backup, encryption, dependencies, least privilege, alert monitoring, or disaster recovery. Does not run tests or fix anything.
 ---
 
 # docs-plan-security-ap
 
-Use this skill only in a repository that contains `DOCS-Engenharia-de-Contexto/`. If it is missing, stop and route to `$docs-init`.
+A specialization of `docs-plan` for security. It never changes product code, never runs security
+tests and never fixes anything: its output is a security AP that `docs-execute` runs in two waves.
 
-This is a planner skill specialized from `$docs-plan-ap`. Do not execute code, run security tests, or fix anything. The output is a security AP ready for `$docs-executor`.
+`docs.py` means `python <docs skill directory>/scripts/docs.py` (the `docs` skill is installed next
+to this one: `../docs/scripts/docs.py`). The general method lives in
+`DOCS-Engenharia-de-Contexto/help/method.md`; planning conventions in `../docs-plan/SKILL.md`.
 
-## Fixed AP Shape
+## Fixed AP shape
 
-The security AP always has at most 6 subplans:
+At most 6 subplans:
 
-- `01-verificacao-geral__sp`: verification only. It inspects the whole system against all 20 criteria and emits `reports/report-vulnerabilidades.md`. It never changes code, config, data, or infra.
-- `02` to `06`: test and fix subplans. Each owns a coherent group of criteria, proves the state of each criterion with tests, fixes failures, and prevents regression.
+- `01-verificacao-geral__sp` (wave 1): verification only. Inspects the whole system against all 20
+  criteria and emits `reports/report-vulnerabilidades.md`. Never changes code, config, data or infra.
+- `02` to `06` (wave 2, in parallel): test and fix. Each owns a coherent group of criteria, proves
+  the state of each one with tests, fixes failures and prevents regression.
 
-Default layout, defined in `references/security-criteria.md`:
+Default layout (`references/security-criteria.md`):
 
 | Subplano | Criterios |
 |---|---|
@@ -26,146 +31,102 @@ Default layout, defined in `references/security-criteria.md`:
 | `05-segredos-criptografia-e-dependencias__sp` | secrets fora do codigo, criptografia de dados sensiveis, dependencias |
 | `06-continuidade-e-observabilidade__sp` | migrations, rollback, backup, plano de recuperacao, logs de seguranca, monitoramento de alertas |
 
-## Zero-Text Entry
+## Workflow
 
-If invoked without extra text:
+1. **DOCS state.** Skip if the `docs` skill already ran its entry check this turn. Otherwise
+   `docs.py status`: `none` -> ask whether to create DOCS first; `legacy`/`mixed` -> migrate first.
+2. **Existing security plan?** `docs.py list --active --subplans`. If an active security AP exists,
+   recommend continuing it instead of opening a duplicate.
+3. **Read** `references/README.md` and only the reference files about architecture, auth, data,
+   build/deploy and integrations; then this skill's `references/security-criteria.md`.
+4. **System recon** (below), then the **planning conversation**: grill with recommendations, as in
+   `../docs-plan/references/grill.md`, asking only what recon could not answer.
+5. **Create** the AP:
+   ```powershell
+   python <this skill's directory>/scripts/create_security_ap.py --repo-path <repo> --name "<name>" --objective "<objective>" --system-summary "<recon summary>"
+   ```
+   For a custom layout pass one `--group "nome:SEC-01,SEC-02"` per test/fix subplan. The script
+   validates the 6-subplan limit and full coverage, refuses to overwrite, creates the AP in
+   `plans/01-draft/`, copies `security-criteria.md` and `vulnerability-report.md` into the AP
+   `references/`, and prints `files_with_pending_marker`.
+6. **Fill** every `PREENCHER:` (below).
+7. **Ready and committed.** Run the quality checks, `docs.py move <slug> ready` (subplans follow),
+   and commit the plan on the current branch (`docs(<slug>): plano de seguranca`).
+8. **Hand off** (final output below).
 
-1. Confirm DOCS exists.
-2. Run the Required Bootstrap and the System Recon below.
-3. Explain in two lines that this skill opens a security AP with one verification subplan and up to five test/fix subplans, and will not execute.
-4. Present a short summary of the system as you understood it and ask the first open question from the Planning Conversation.
+## System recon
 
-## Required Bootstrap
+Map at a high level, with live code as the highest truth and without running tests:
 
-Read, in this order:
-
-1. `DOCS-Engenharia-de-Contexto/help/bootstrap-core.md`
-2. `DOCS-Engenharia-de-Contexto/references/README.md`
-3. `DOCS-Engenharia-de-Contexto/references/_generated/context-registry-bootstrap.json`
-4. `best_entry_path` for system identity, architecture, auth, data, and infra topics, when found
-5. `context-registry.json` only if the bootstrap index is not enough
-6. human bucket mirror only if the search is still broad
-7. `references/global/` documents that describe system identity or global contracts
-8. `references/history/abandoned-index.md` only if a previous security plan was abandoned
-9. `help/conventions.md` only for structural or governance conflicts
-10. `help/inits/init-agents/init-plan-ap-agent.md`, then follow it as the repo-specific contract
-
-Also inspect `plans-to-be-executed/` and `plans-executed/` for existing security plans. If an active security AP exists, recommend continuing it instead of opening a duplicate.
-
-Read `references/security-criteria.md` before the planning conversation. Read `references/docs-method-core.md` only when the repo's own DOCS files are missing detail.
-
-## System Recon
-
-The planner must be contextualized on the real system before asking the user anything it can discover itself. Using live code as highest truth, map at a high level, without running tests:
-
-- stack, frameworks, runtime, and package managers;
+- stack, frameworks, runtime and package managers;
 - exposed surfaces: HTTP routes, frontend, admin, webhooks, jobs, uploads;
 - authentication and authorization mechanism;
-- databases, ORM, migrations, and storage;
-- infra, deploy, containers, CI, and environments;
-- where secrets and configuration come from;
-- which criteria appear clearly not applicable, with evidence.
+- databases, ORM, migrations and storage;
+- infra, deploy, containers, CI and environments;
+- where secrets and configuration come from (locations only, never values);
+- which criteria look clearly not applicable, with evidence.
 
-Recon is mapping for the plan, not the verification itself. Do not classify vulnerabilities here; that is the job of subplan 01.
+Recon is mapping for the plan, not the verification itself. Do not classify vulnerabilities here;
+that is the job of subplan 01.
 
-## Planning Conversation
+## Planning conversation
 
-Ask only what recon could not answer. Close these before creating files:
+Close these before creating files:
 
-- objective and motivation of the security AP (incident, audit, launch, compliance such as LGPD);
-- system scope: which repos, services, and environments are in and out;
-- environments authorized for active tests, and confirmation that production is passive-only unless the user explicitly authorizes otherwise;
+- objective and motivation (incident, audit, launch, compliance such as LGPD);
+- system scope: which repos, services and environments are in and out;
+- environments authorized for active tests, and confirmation that production is passive-only unless
+  the user explicitly authorizes otherwise;
 - sensitive data handled by the system;
 - tools allowed for verification and tests (dependency audit, secret scanning, static analysis, DAST);
 - criteria that are `nao-aplicavel` and why;
 - whether the default 5-group layout fits or needs regrouping;
-- owners or contacts for infra, backup, and recovery topics;
-- known risks, constraints, and open questions.
+- owners or contacts for infra, backup and recovery topics.
 
-Keep questions short and grouped. Do not go deeper into implementation than needed for handoff.
+## Regrouping rules
 
-## Regrouping Rules
-
-Prefer the default layout. Regroup only when the system context justifies it (for example, a system without a database and without user accounts can merge small groups). When regrouping:
+Prefer the default layout. Regroup only when the system justifies it (e.g. no database and no user
+accounts can merge small groups). When regrouping:
 
 - never exceed 6 subplans in total;
 - subplan 01 is always `01-verificacao-geral__sp` and always covers all 20 criteria;
 - every criterion `SEC-01` to `SEC-20` belongs to exactly one test/fix subplan;
-- groups must be coherent by attack surface or operational concern; record the reason in `architecting-plan-02-scope-and-modules.md`;
-- non-applicable criteria stay in their group and are closed as `nao-aplicavel` with justification, never removed.
+- groups are coherent by attack surface or operational concern; record the reason in
+  `architecting-plan/02-scope-and-modules.md`;
+- non-applicable criteria stay in their group and are closed as `nao-aplicavel` with
+  justification, never removed.
 
-## Creating The AP
+## Filling the plan
 
-After the conversation, run:
+Replace every `PREENCHER:` with system-specific content from recon and the conversation:
 
-```powershell
-python scripts/create_security_ap.py --repo-path <repo> --name "<name>" --objective "<objective>" --system-summary "<recon summary>"
-```
+- `01-vision.md`: motivation and system context (the locked safety decisions are pre-filled);
+- `02-scope-and-modules.md`: exclusions, modules with paths, shared files and their owner;
+- `03-execution-waves.md`: authorized environments and the file ownership of each test/fix
+  subplan - two subplans of wave 2 must not edit the same files;
+- each subplan `prd.md`: how the criteria show up in this system;
+- each subplan `spec.md`: owned files, allowed commands, test environment, light and heavy
+  validation commands of the real stack, references to update.
 
-For a custom layout, pass one `--group "nome:SEC-01,SEC-02"` per test/fix subplan. The script validates the 6-subplan limit and full criteria coverage, refuses to overwrite, and prints JSON with the created subplans and `files_with_pending_marker`.
+When a value is genuinely unknown, write it as an explicit open question instead of leaving the
+marker. Never write verification findings into the plan; findings belong to the report of
+subplan 01. Respect the size caps of `help/method.md` section 7.
 
-The script creates the canonical AP structure, copies `security-criteria.md` and `vulnerability-report.md` into `<ap>/references/execution-references/`, and pre-fills PRD, SPEC, and dependencies with the criteria of each subplan.
+## Quality checks
 
-## Filling The Plan
-
-Every line marked `PREENCHER:` must be replaced with system-specific content from recon and the conversation:
-
-- vision: system context and motivation;
-- scope: modules, exclusions, and N/A criteria with justification;
-- dependencies: external access, tools, and owners;
-- execution: authorized environments;
-- each `01-sddd/prd.md`: how the criteria show up in this system;
-- each `01-sddd/spec.md`: target files and areas, allowed commands, test environment, and validation commands of the real stack.
-
-When a value is genuinely unknown, write it as an explicit open question in the plan instead of leaving the marker. Do not write verification findings into the plan; findings belong to the report of subplan 01.
-
-## Safety Rules For The Planned Work
-
-Write these into the plan so executors inherit them:
-
-- subplan 01 is read-only;
-- active, load, or destructive tests run only in authorized non-production environments;
-- rollback, restore, and recovery exercises run only in isolated environments;
-- reports never contain secret values or personal data, only locations and masked values;
-- any secret found exposed requires rotation, not only removal from code.
-
-## References Updates
-
-Evaluate whether the new AP changes topic navigation. If so, update:
-
-- `references/_generated/context-registry-bootstrap.json`
-- `references/_generated/context-registry.json`
-- `references/_generated/context-registry-for-humans/`
-
-Do not promote the security criteria to `references/global/` unless the user wants them as a repo-wide standard.
-
-## Audit
-
-Record the planning run in:
-
-- `<ap>/references/agent-audit/YYYY-MM-DD__planner-security-ap__slug/run.md`
-
-Record recon sources, decisions on layout and N/A criteria, and authorized environments. Do not put handoff in `agent-audit`.
-
-## Quality Checks
-
-Before returning, verify:
-
-- `grep -r "PREENCHER:" <ap>` returns nothing;
+- `rg "PREENCHER:" <ap>` returns nothing;
 - the scope document maps all 20 criteria to exactly one test/fix subplan;
-- the AP has at most 6 subplans and `01-verificacao-geral__sp` is verification-only;
-- every subplan has `status.md`, `reports/`, and `01-sddd/` with `prd.md`, `spec.md`, and `dependencies.md`;
-- test/fix subplans depend on subplan 01 being `completed`;
+- at most 6 subplans; `01-verificacao-geral__sp` is verification-only;
+- every subplan has `status.md`, `prd.md` and `spec.md`;
+- wave 2 subplans depend on subplan 01 being `completed` and own disjoint files;
 - no product code was changed.
 
-## Final Output
+## Final output
 
-Return:
-
-- created AP path
-- subplans and their criteria
-- N/A criteria with justification
-- authorized environments and safety constraints
-- open questions left in the plan
-- handoff for executor: start with `01-verificacao-geral__sp`
-- whether references/indexes were updated
+- created AP path and execution branch `ap/<slug>/integracao`;
+- subplans and their criteria; `nao-aplicavel` criteria with justification;
+- authorized environments and safety constraints;
+- open questions left in the plan;
+- handoff: execute with `docs-execute` (AP orchestration) - wave 1 is `01-verificacao-geral__sp`
+  alone, wave 2 runs the test/fix subplans in parallel; suggested preset is in
+  `03-execution-waves.md`.

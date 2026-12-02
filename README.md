@@ -18,19 +18,20 @@ Com o repositorio clonado:
 python .\scripts\install_docs_skills.py
 ```
 
-O instalador copia as 5 skills para `~/.claude/skills`, `~/.codex/skills` e `~/.agents/skills`,
+O instalador copia as 6 skills para `~/.claude/skills`, `~/.codex/skills` e `~/.agents/skills`,
 embute o scaffold na skill `docs`, valida tudo e tira do caminho as skills da v1 (`docs-init`,
 `docs-analyze`, `docs-executor`, `docs-plan-ap`, `docs-plan-sddr`, `docs-reviewer`,
 `docs-clean-plan-context`): pastas vao para `~/.docs-skills-backups/<data>/`, links/junctions sao
 removidos. Opcoes: `--only claude|codex|agents`, `--target-root <pasta>` (teste), `--keep-legacy`.
 Reinicie o Claude Code / Codex depois.
 
-## As 5 skills
+## As 6 skills
 
 | Skill | Papel |
 | --- | --- |
 | `docs` | Entrada. Cria o DOCS e documenta o sistema (bootstrap), migra layouts antigos, analisa qual plano e dono, revisa a saude do DOCS, lembra branches pendentes e roteia. |
 | `docs-plan` | Decide entre sem plano / SDDR / AP, entrevista o usuario (grill com recomendacao) e escreve o plano. Modo intake: transforma um pedido estruturado (botao "reportar problema") em SDDR sem perguntas. |
+| `docs-plan-security-ap` | AP de seguranca: subplano 01 so de verificacao contra 20 criterios (gera `report-vulnerabilidades.md`) e ate 5 subplanos de testes e correcoes em paralelo. Criada por Gabriel Cunha, adaptada ao v2. |
 | `docs-execute` | Executa: mudanca direta, SDDR, ou AP orquestrado com subagentes em worktrees (pergunta preset de modelos e paralelismo). Fecha o plano e revisa/mergeia branches quando pedido. |
 | `docs-recycle` | Depois da execucao: base do planejamento vai para o report, verdades duraveis para `references/`, apaga prd/spec/prompts. |
 | `docs-pdf-context` | Transforma um PDF de requisitos em pacote de contexto para planejar. |
@@ -47,7 +48,7 @@ Reinicie o Claude Code / Codex depois.
 scaffold/DOCS-Engenharia-de-Contexto/   fonte unica do metodo (help/method.md, templates, pastas)
 skills/<nome>/                          SKILL.md, agents/openai.yaml, references/, scripts/
 scripts/install_docs_skills.py          instalador (bin/ so repassa para ele)
-tests/                                  pytest do docs.py e do docs-pdf-context
+tests/                                  pytest do docs.py, docs-plan-security-ap e docs-pdf-context
 ```
 
 ## Desenvolvimento

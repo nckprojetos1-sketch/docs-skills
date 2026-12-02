@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Entry point of the DOCS context-engineering method (folder `DOCS-Engenharia-de-Contexto/`). Use in a repository that has DOCS, or when the user asks to create one - to create DOCS and document the system (iniciar/criar o DOCS, documentar o sistema), migrate or clean an old DOCS layout (migrar/atualizar/limpar o DOCS), find which plan owns a change (qual plano e dono, onde esta o contexto), review DOCS health (revisar o DOCS, references desatualizadas), list pending sddr/ap branches, or route any DOCS request to docs-plan, docs-execute, docs-recycle or docs-pdf-context. Also for /docs and /docs-init.
+description: Entry point of the DOCS context-engineering method (folder `DOCS-Engenharia-de-Contexto/`). Use in a repository that has DOCS, or when the user asks to create one - to create DOCS and document the system (iniciar/criar o DOCS, documentar o sistema), migrate or clean an old DOCS layout (migrar/atualizar/limpar o DOCS), find which plan owns a change (qual plano e dono, onde esta o contexto), review DOCS health (revisar o DOCS, references desatualizadas), list pending sddr/ap branches, or route any DOCS request to docs-plan, docs-plan-security-ap, docs-execute, docs-recycle or docs-pdf-context. Also for /docs and /docs-init.
 ---
 
 # docs
@@ -31,6 +31,7 @@ Keep `pending_branches` for the end of the turn (see Rules).
 | create/prepare DOCS, document the system | bootstrap mode |
 | migrate, clean or update an old DOCS | migrate mode |
 | plan a feature, a fix, a rebuild; open an SDDR or AP; turn a problem report into a plan | load `docs-plan` |
+| plan a security audit, verification or hardening of the system (AP de seguranca) | load `docs-plan-security-ap` |
 | implement, fix, change something, continue or execute a plan, review/merge an `sddr/*` or `ap/*` branch | load `docs-execute` |
 | clean up a finished plan | load `docs-recycle` |
 | turn a requirements PDF into context | load `docs-pdf-context` |

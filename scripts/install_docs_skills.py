@@ -16,7 +16,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-SKILLS = ["docs", "docs-plan", "docs-execute", "docs-recycle", "docs-pdf-context"]
+SKILLS = ["docs", "docs-plan", "docs-plan-security-ap", "docs-execute", "docs-recycle", "docs-pdf-context"]
 LEGACY = [
     "docs-init",
     "docs-analyze",

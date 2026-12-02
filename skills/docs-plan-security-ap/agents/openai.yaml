@@ -1,7 +1,7 @@
 interface:
-  display_name: "DOCS Security AP Planner"
-  short_description: "Planeja AP de seguranca pelo DOCS"
-  default_prompt: "Use $docs-plan-security-ap para abrir um AP de verificacao, testes e correcoes de seguranca neste sistema DOCS."
+  display_name: "DOCS Security AP"
+  short_description: "Planeja AP de seguranca (20 criterios) pelo metodo DOCS"
+  default_prompt: "Use the docs-plan-security-ap skill to open a security verification, test and fix AP for this DOCS system."
 
 policy:
   allow_implicit_invocation: false

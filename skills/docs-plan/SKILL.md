@@ -17,7 +17,8 @@ to this one: `../docs/scripts/docs.py`).
    `docs.py status`: `none` -> ask whether to create DOCS (bootstrap via the `docs` skill);
    `legacy`/`mixed` -> migrate first via the `docs` skill (never plan on top of an old layout).
 2. **Intake?** If the input is a structured request (problem report, transcript + screen, a
-   `pedido.json`), follow `references/intake.md` instead of the steps below.
+   `pedido.json`), follow `references/intake.md` instead of the steps below. **Security audit or
+   hardening of the whole system?** Load `../docs-plan-security-ap/SKILL.md` instead.
 3. **Study before asking.** `docs.py list --active --subplans` (names only),
    `references/README.md`, then only the reference files and code the request touches. Everything
    you learn here is a question you do not ask.

@@ -31,4 +31,4 @@ repository, read this page first (it is short), then follow the funnel below.
   `prd.md`, `spec.md` and any execution prompt.
 
 Skills that operate this folder: `docs` (entry, bootstrap, migrate, analyze, review),
-`docs-plan`, `docs-execute`, `docs-recycle`, `docs-pdf-context`.
+`docs-plan`, `docs-plan-security-ap`, `docs-execute`, `docs-recycle`, `docs-pdf-context`.
