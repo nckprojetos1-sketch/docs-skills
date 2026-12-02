@@ -1,7 +1,7 @@
 interface:
   display_name: "DOCS PDF Context"
   short_description: "Prepara contexto DOCS a partir de PDF"
-  default_prompt: "Use $docs-pdf-context para extrair e sintetizar um PDF de requisitos em README.md, context.json e tables.json quando houver tabelas."
+  default_prompt: "Use the docs-pdf-context skill para extrair e sintetizar um PDF de requisitos em README.md, context.json e tables.json quando houver tabelas."
 
 policy:
   allow_implicit_invocation: false

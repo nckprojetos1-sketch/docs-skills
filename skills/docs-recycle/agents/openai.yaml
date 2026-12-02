@@ -1,0 +1,7 @@
+interface:
+  display_name: "DOCS Recycle"
+  short_description: "Recicla planos executados: report + references, apaga prd/spec"
+  default_prompt: "Use the docs-recycle skill to recycle this executed DOCS plan."
+
+policy:
+  allow_implicit_invocation: false

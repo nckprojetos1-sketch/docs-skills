@@ -1,0 +1,7 @@
+interface:
+  display_name: "DOCS"
+  short_description: "Entrada do metodo DOCS: cria, migra, analisa, revisa e roteia"
+  default_prompt: "Use the docs skill to prepare, migrate, review or route work inside the DOCS method in this repository."
+
+policy:
+  allow_implicit_invocation: true

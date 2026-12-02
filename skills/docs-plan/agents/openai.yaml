@@ -1,0 +1,7 @@
+interface:
+  display_name: "DOCS Plan"
+  short_description: "Planeja SDDR ou AP pelo metodo DOCS (grill + intake)"
+  default_prompt: "Use the docs-plan skill to decide between no plan, an SDDR or an AP and write the plan."
+
+policy:
+  allow_implicit_invocation: false

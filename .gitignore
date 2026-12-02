@@ -1,1 +1,4 @@
 requisitos_minimos_catalogo_produtos_api.pdf
+__pycache__/
+.pytest_cache/
+skills/docs/assets/

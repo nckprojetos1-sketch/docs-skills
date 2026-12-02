@@ -236,7 +236,7 @@ def resolve_output_dir(pdf_path: Path, explicit_out: str | None) -> Path:
         return Path(explicit_out).expanduser().resolve()
     docs_root = find_docs_root(pdf_path.parent)
     if docs_root:
-        return docs_root / "references" / "global" / slugify(pdf_path.stem)
+        return docs_root / "references" / "architecture" / "requirements" / slugify(pdf_path.stem)
     return pdf_path.parent / f"{slugify(pdf_path.stem)}"
 
 
@@ -959,7 +959,7 @@ def write_outputs(doc: ExtractedDocument, output_dir: Path) -> dict[str, Any]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Extract a requirements PDF into a DOCS context package.")
     parser.add_argument("pdf", help="Path to the requirements PDF.")
-    parser.add_argument("--out", help="Output directory. When omitted, DOCS references/global or <pdf-stem>-context is used.")
+    parser.add_argument("--out", help="Output directory. When omitted, DOCS references/architecture/requirements/<pdf-slug> or <pdf-slug>/ beside the PDF is used.")
     return parser.parse_args()
 
 

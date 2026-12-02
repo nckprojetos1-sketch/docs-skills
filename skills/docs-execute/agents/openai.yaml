@@ -1,0 +1,7 @@
+interface:
+  display_name: "DOCS Execute"
+  short_description: "Executa mudancas, SDDRs e APs com subagentes pelo metodo DOCS"
+  default_prompt: "Use the docs-execute skill to execute this change or plan under the DOCS method."
+
+policy:
+  allow_implicit_invocation: false

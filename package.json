@@ -1,17 +1,15 @@
 {
   "name": "docs-skills",
-  "version": "0.1.0",
-  "description": "Installer for DOCS Codex skills.",
+  "version": "2.0.0",
+  "description": "DOCS v2 skills for Claude Code and Codex (context engineering for AI agents).",
   "bin": {
-    "docs-skills": "bin/install-docs-skills.js",
-    "docs-skills-update": "bin/install-docs-skills.js"
+    "docs-skills": "bin/install-docs-skills.js"
   },
   "files": [
     "bin/",
-    "DOCS-Engenharia-de-Contexto/",
+    "scaffold/",
     "skills/",
     "scripts/",
-    "help/",
     "README.md"
   ],
   "license": "UNLICENSED"

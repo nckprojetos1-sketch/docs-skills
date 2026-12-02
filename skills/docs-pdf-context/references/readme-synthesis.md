@@ -6,7 +6,7 @@ The extractor gives a strong draft, but the agent remains responsible for the fi
 
 ## Primary Goal
 
-The README must be a handoff document that lets a later `$docs-plan-ap` or `$docs-plan-sddr` agent understand the system requirements without opening the PDF.
+The README must be a handoff document that lets a later `docs-plan` agent understand the system requirements without opening the PDF.
 
 ## Writing Rules
 

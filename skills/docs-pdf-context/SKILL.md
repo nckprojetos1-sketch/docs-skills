@@ -1,13 +1,13 @@
 ---
 name: docs-pdf-context
-description: Extract and synthesize a requirements PDF into a DOCS context package. Use when the user invokes `$docs-pdf-context`, provides a PDF of software requirements, or asks to prepare PDF context for later `$docs-plan-ap` or `$docs-plan-sddr` planning.
+description: Extract and synthesize a requirements PDF into a DOCS context package. Use when the user provides a PDF of software requirements (documento de requisitos, escopo em PDF) or asks to prepare PDF context for later planning with the docs-plan skill.
 ---
 
 # docs-pdf-context
 
 Use this skill to transform a software requirements PDF into a compact, reliable DOCS context package.
 
-This is a context-preparation skill. Do not create APs, SDDRs, PRDs, SPECs, or execution plans. The output feeds `$docs-plan-ap` or `$docs-plan-sddr` later.
+This is a context-preparation skill. Do not create APs, SDDRs, PRDs, SPECs, or execution plans. The output feeds the `docs-plan` skill later.
 
 ## Inputs
 
@@ -16,8 +16,9 @@ This is a context-preparation skill. Do not create APs, SDDRs, PRDs, SPECs, or e
 
 Default output:
 
-- If the repository has `DOCS-Engenharia-de-Contexto/`, write to `DOCS-Engenharia-de-Contexto/references/global/<pdf-slug>/`.
-- If DOCS is not installed, write to `<pdf-slug>/` beside the PDF.
+- If the PDF belongs to a plan that already exists, pass `--out <plan>/references/<pdf-slug>/`.
+- Otherwise, if the repository has `DOCS-Engenharia-de-Contexto/`, the script writes to `DOCS-Engenharia-de-Contexto/references/architecture/requirements/<pdf-slug>/`. Add a line for the package README to `references/README.md`.
+- If DOCS is not installed, it writes to `<pdf-slug>/` beside the PDF.
 - If the user provides `--out`, use exactly that directory.
 
 ## Required Workflow
